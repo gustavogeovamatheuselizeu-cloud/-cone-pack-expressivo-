@@ -4,6 +4,7 @@
     <!-- Obrigatório no Android 11–16 para enxergar o GO Launcher -->
     <queries>
         <package android:name="com.gau.go.launcherex" />
+        <package android:name="com.jiubang.goscreenlock" />
         <intent>
             <action android:name="com.gau.go.launcherex.theme" />
         </intent>
@@ -19,30 +20,55 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.TracoIconPack">
 
+        <meta-data
+            android:name="com.gau.go.launcherex.theme.version"
+            android:value="1" />
+        <meta-data
+            android:name="org.adw.launcher.icon.pack"
+            android:value="true" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:label="@string/app_name">
+            android:label="@string/app_name"
+            android:windowSoftInputMode="adjustResize">
 
+            <!-- Abertura normal do app -->
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- Descoberta pelo GO Launcher 3.42 -->
+            <!-- Registro oficial de Tema no GO Launcher EX / Z / 3.42 -->
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <action android:name="com.gau.go.launcherex.theme" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
 
-            <!-- Compatibilidade com seletores padrão de pacotes de ícones -->
+            <intent-filter>
+                <action android:name="com.gau.go.launcherex.theme" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="com.gau.go.launcherex.theme" />
+            </intent-filter>
+
+            <!-- Seletor universal de pacotes de ícones (ADW / Nova / Apex / GO) -->
             <intent-filter>
                 <action android:name="org.adw.launcher.THEMES" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
+
             <intent-filter>
                 <action android:name="org.adw.launcher.icons.ACTION_PICK_ICON" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+
+            <intent-filter>
+                <action android:name="com.novalauncher.THEME" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
