@@ -96,7 +96,7 @@ class MainActivity : Activity() {
                 "Não foi possível confirmar o pacote com.gau.go.launcherex. Verifique se o GO Launcher 3.42 está instalado neste aparelho."
         }
 
-        cardWarning.visibility = if (appfilterCount == 0) View.VISIBLE else View.GONE
+        cardWarning.visibility = if (appfilterCount < 100) View.VISIBLE else View.GONE
 
         // Actions
         findViewById<Button>(R.id.btnApplyGo).setOnClickListener {

@@ -212,7 +212,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Atenção: 0 apps mapeados no appfilter.xml"
+                    android:text="Base embutida: 52 apps principais mapeados"
                     android:textColor="#FCD34D"
                     android:textSize="13sp"
                     android:textStyle="bold" />
@@ -222,7 +222,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
                     android:lineSpacingExtra="2dp"
-                    android:text="Os ícones PNG já estão dentro do APK, mas para o GO Launcher trocar todos os apps sozinho adicione android/base-apps.json no repositório antes de compilar."
+                    android:text="Apps fora desta lista permanecem originais. Para incluir automaticamente todos os 231 apps exatos do seu celular, adicione android/base-apps.json no repositório antes de compilar."
                     android:textColor="#FDE68A"
                     android:textSize="12sp" />
             </LinearLayout>

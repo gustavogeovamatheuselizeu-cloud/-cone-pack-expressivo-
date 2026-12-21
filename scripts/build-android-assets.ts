@@ -6,6 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { APP_SPECS } from '../src/data/iconCatalog.ts';
 import { IconArtwork } from '../src/components/IconArtwork.tsx';
 import { buildProceduralFoscoSvg } from '../src/utils/proceduralFoscoIcon.ts';
+import { BUILTIN_EXTRA_APPS } from './builtinApps.ts';
 
 interface BaseRecord {
   name: string;
@@ -19,10 +20,74 @@ interface BaseRecord {
 const ROOT = process.cwd();
 const ANDROID_MAIN = path.join(ROOT, 'android', 'app', 'src', 'main');
 const DRAWABLE_DIR = path.join(ANDROID_MAIN, 'res', 'drawable-nodpi');
+const DRAWABLE_XXHDPI_DIR = path.join(ANDROID_MAIN, 'res', 'drawable-xxhdpi');
 const MIPMAP_DIR = path.join(ANDROID_MAIN, 'res', 'mipmap-xxxhdpi');
 const ASSETS_DIR = path.join(ANDROID_MAIN, 'assets');
 const XML_DIR = path.join(ANDROID_MAIN, 'res', 'xml');
 const BASE_JSON_PATH = path.join(ROOT, 'android', 'base-apps.json');
+
+// Mapeamentos reais verificados dos 18 ícones principais (fallback imediato mesmo sem base-apps.json)
+const BUILTIN_COMPONENTS: Record<(typeof APP_SPECS)[number]['id'], string[]> = {
+  camera: [
+    'ComponentInfo{com.sec.android.app.camera/com.sec.android.app.camera.Camera}',
+  ],
+  music: [
+    'ComponentInfo{com.spotify.music/com.spotify.music.MainActivity}',
+  ],
+  messages: [
+    'ComponentInfo{com.whatsapp/com.whatsapp.Main}',
+    'ComponentInfo{com.whatsapp/com.whatsapp.HomeActivity}',
+  ],
+  maps: [
+    'ComponentInfo{com.google.android.apps.maps/com.google.android.maps.MapsActivity}',
+    'ComponentInfo{com.google.android.apps.maps/com.google.maps.MapsActivity}',
+  ],
+  weather: [
+    'ComponentInfo{com.sec.android.daemonapp/com.sec.android.daemonapp.app.MainActivity}',
+    'ComponentInfo{com.samsung.android.weather/com.samsung.android.weather.app.common.setting.AppIcon}',
+  ],
+  calendar: [
+    'ComponentInfo{com.samsung.android.calendar/com.samsung.android.app.calendar.activity.MainActivity}',
+    'ComponentInfo{com.samsung.android.calendar/com.samsung.android.calendar.main.CalendarActivity}',
+  ],
+  clock: [
+    'ComponentInfo{com.sec.android.app.clockpackage/com.sec.android.app.clockpackage.ClockPackage}',
+  ],
+  calculator: [
+    'ComponentInfo{com.sec.android.app.popupcalculator/com.sec.android.app.popupcalculator.Calculator}',
+  ],
+  gallery: [
+    'ComponentInfo{com.sec.android.gallery3d/com.sec.android.gallery3d.app.GalleryOpaqueActivity}',
+  ],
+  folder: [
+    'ComponentInfo{com.sec.android.app.myfiles/com.sec.android.app.myfiles.common.MainActivity}',
+  ],
+  phone: [
+    'ComponentInfo{com.samsung.android.dialer/com.samsung.android.dialer.DialtactsActivity}',
+  ],
+  mail: [
+    'ComponentInfo{com.google.android.gm/com.google.android.gm.ConversationListActivityGmail}',
+  ],
+  instagram: [
+    'ComponentInfo{com.instagram.android/com.instagram.android.activity.MainTabActivity}',
+  ],
+  telegram: [
+    'ComponentInfo{org.telegram.messenger/org.telegram.ui.LaunchActivity}',
+  ],
+  youtube: [
+    'ComponentInfo{com.google.android.youtube/com.google.android.youtube.app.honeycomb.Shell$HomeActivity}',
+    'ComponentInfo{com.google.android.youtube/com.google.android.youtube.HomeActivity}',
+  ],
+  chrome: [
+    'ComponentInfo{com.android.chrome/com.google.android.apps.chrome.Main}',
+  ],
+  drive: [
+    'ComponentInfo{com.google.android.apps.docs/com.google.android.apps.docs.app.NewMainProxyActivity}',
+  ],
+  playstore: [
+    'ComponentInfo{com.android.vending/com.android.vending.AssetBrowserActivity}',
+  ],
+};
 
 function xmlEscape(value: string): string {
   return value
@@ -72,10 +137,13 @@ function parseBaseAppsJson(filePath: string): BaseRecord[] {
   const records: BaseRecord[] = [];
   rawApps.forEach((entry, idx) => {
     const status = String(
-      entry.status ?? entry.mode ?? entry.mappingStatus ?? ''
+      entry.mappingMode ?? entry.status ?? entry.mode ?? entry.mappingStatus ?? ''
     ).toLowerCase();
     const isManual = status.includes('manual') || status.includes('pending');
-    const pkg = String(entry.packageName ?? entry.package ?? '').trim();
+    const pkgArray = Array.isArray(entry.packageNames)
+      ? entry.packageNames.map((p) => String(p ?? '').trim()).filter(Boolean)
+      : [];
+    const pkg = String(entry.packageName ?? entry.package ?? pkgArray[0] ?? '').trim();
     const name = String(
       entry.appName ?? entry.label ?? entry.name ?? pkg ?? `App ${idx + 1}`
     ).trim();
@@ -117,16 +185,14 @@ function parseBaseAppsJson(filePath: string): BaseRecord[] {
     }
 
     const uniqueComps = Array.from(new Set(comps));
-    if (!isManual && uniqueComps.length > 0) {
-      records.push({
-        name,
-        resourceName,
-        pngFilename: `${resourceName}.png`,
-        packageName: pkg,
-        components: uniqueComps,
-        isManualPending: false,
-      });
-    }
+    records.push({
+      name,
+      resourceName,
+      pngFilename: `${resourceName}.png`,
+      packageName: pkg,
+      components: isManual ? [] : uniqueComps,
+      isManualPending: isManual || uniqueComps.length === 0,
+    });
   });
 
   return records;
@@ -141,6 +207,12 @@ function renderSvgToPng(svgMarkup: string, outPath: string, width: number, heigh
     { stdio: 'inherit' }
   );
   fs.unlinkSync(tmpSvg);
+}
+
+function writeDualIconPng(svgMarkup: string, pngFilename: string) {
+  // 512px em drawable-nodpi (compatível com launchers modernos) e 256px em drawable-xxhdpi (exigido por builds legados do GO Launcher)
+  renderSvgToPng(svgMarkup, path.join(DRAWABLE_DIR, pngFilename), 512);
+  renderSvgToPng(svgMarkup, path.join(DRAWABLE_XXHDPI_DIR, pngFilename), 256);
 }
 
 function buildThemePreviewSvg(
@@ -199,6 +271,7 @@ function buildThemePreviewSvg(
 
 function main() {
   fs.mkdirSync(DRAWABLE_DIR, { recursive: true });
+  fs.mkdirSync(DRAWABLE_XXHDPI_DIR, { recursive: true });
   fs.mkdirSync(MIPMAP_DIR, { recursive: true });
   fs.mkdirSync(ASSETS_DIR, { recursive: true });
   fs.mkdirSync(XML_DIR, { recursive: true });
@@ -209,6 +282,7 @@ function main() {
   const baseRecords = parseBaseAppsJson(BASE_JSON_PATH);
   const resourceNames: string[] = [];
   const writtenSet = new Set<string>();
+  const mappedCompSet = new Set<string>();
   const appfilterLines: string[] = [
     '<?xml version="1.0" encoding="utf-8"?>',
     '<resources>',
@@ -220,6 +294,19 @@ function main() {
     '    <Label value="Traço — Vidro Fosco" />',
     '    <Wallpaper image="themepreview" />',
   ];
+
+  const pushMapping = (comp: string, drawableName: string) => {
+    const key = `${comp}=>${drawableName}`;
+    if (mappedCompSet.has(key)) return;
+    mappedCompSet.add(key);
+    appfilterLines.push(
+      `    <item component="${xmlEscape(comp)}" drawable="${xmlEscape(drawableName)}" />`
+    );
+    const slash = componentInfoToSlash(comp);
+    themeResourcesLines.push(
+      `    <AppIcon name="${xmlEscape(slash)}" image="${xmlEscape(drawableName)}" />`
+    );
+  };
 
   const renderHandcraftedSvg = (id: (typeof APP_SPECS)[number]['id'], edge: number): string => {
     const markup = renderToStaticMarkup(
@@ -237,37 +324,55 @@ function main() {
           handcraftedByRes.get(rec.resourceName) ??
           (rec.packageName ? handcraftedByPkg.get(rec.packageName) : undefined);
         const svg = hc
-          ? renderHandcraftedSvg(hc.id, 1024)
-          : buildProceduralFoscoSvg(rec.name, rec.packageName, rec.resourceName, 1024);
-        renderSvgToPng(svg, path.join(DRAWABLE_DIR, rec.pngFilename), 1024);
+          ? renderHandcraftedSvg(hc.id, 512)
+          : buildProceduralFoscoSvg(rec.name, rec.packageName, rec.resourceName, 512);
+        writeDualIconPng(svg, rec.pngFilename);
       }
 
-      appfilterLines.push(`    <!-- ${xmlEscape(rec.name)} -->`);
-      for (const comp of rec.components) {
-        appfilterLines.push(
-          `    <item component="${xmlEscape(comp)}" drawable="${xmlEscape(rec.resourceName)}" />`
-        );
-        const slash = componentInfoToSlash(comp);
-        themeResourcesLines.push(
-          `    <AppIcon name="${xmlEscape(slash)}" image="${xmlEscape(rec.resourceName)}" />`
-        );
+      if (!rec.isManualPending && rec.components.length > 0) {
+        appfilterLines.push(`    <!-- ${xmlEscape(rec.name)} -->`);
+        for (const comp of rec.components) {
+          pushMapping(comp, rec.resourceName);
+        }
+      } else {
+        appfilterLines.push(`    <!-- ${xmlEscape(rec.name)} (manual: disponível no seletor) -->`);
       }
     }
   } else {
     appfilterLines.push(
-      '    <!-- Adicione android/base-apps.json no repositório para gerar todos os 231 apps e 1089 ComponentInfo exatos -->'
+      '    <!-- Fallback embutido dos 52 ícones principais (adicione android/base-apps.json para todos os 236 apps) -->'
     );
-  }
+    for (const hc of APP_SPECS) {
+      if (!writtenSet.has(hc.resourceName)) {
+        writtenSet.add(hc.resourceName);
+        resourceNames.push(hc.resourceName);
+        writeDualIconPng(renderHandcraftedSvg(hc.id, 512), hc.pngFilename);
+      }
+      const builtins = BUILTIN_COMPONENTS[hc.id] ?? [];
+      if (builtins.length > 0) {
+        appfilterLines.push(`    <!-- ${xmlEscape(hc.name)} (builtin) -->`);
+        for (const comp of builtins) {
+          pushMapping(comp, hc.resourceName);
+        }
+      }
+    }
 
-  for (const hc of APP_SPECS) {
-    if (!writtenSet.has(hc.resourceName)) {
-      writtenSet.add(hc.resourceName);
-      resourceNames.push(hc.resourceName);
-      renderSvgToPng(
-        renderHandcraftedSvg(hc.id, 1024),
-        path.join(DRAWABLE_DIR, hc.pngFilename),
-        1024
-      );
+    for (const extra of BUILTIN_EXTRA_APPS) {
+      if (!writtenSet.has(extra.resourceName)) {
+        writtenSet.add(extra.resourceName);
+        resourceNames.push(extra.resourceName);
+        const svg = buildProceduralFoscoSvg(
+          extra.name,
+          extra.packageName,
+          extra.resourceName,
+          512
+        );
+        writeDualIconPng(svg, `${extra.resourceName}.png`);
+      }
+      appfilterLines.push(`    <!-- ${xmlEscape(extra.name)} (builtin) -->`);
+      for (const comp of extra.components) {
+        pushMapping(comp, extra.resourceName);
+      }
     }
   }
 
@@ -283,6 +388,12 @@ function main() {
   renderSvgToPng(
     previewSvg,
     path.join(DRAWABLE_DIR, 'themepreview.png'),
+    540,
+    960
+  );
+  renderSvgToPng(
+    previewSvg,
+    path.join(DRAWABLE_XXHDPI_DIR, 'themepreview.png'),
     540,
     960
   );
@@ -305,7 +416,7 @@ function main() {
   const themecfgXml = `<?xml version="1.0" encoding="utf-8"?>
 <themecfg>
     <preview thumb="themepreview" img1="themepreview" />
-    <info title="Traço — Vidro Fosco" author="Traço" version="1.1.0" />
+    <info title="Traço — Vidro Fosco" author="Traço" version="2.0.0" />
 </themecfg>
 `;
 
@@ -332,7 +443,7 @@ function main() {
   fs.writeFileSync(path.join(ASSETS_DIR, 'desk.xml'), deskXml, 'utf8');
 
   console.log(
-    `Gerados ${resourceNames.length} ícones PNG 1024x1024 + themepreview.png + XMLs oficiais GO Launcher (base JSON: ${baseRecords.length} apps)`
+    `Gerados ${resourceNames.length} ícones (nodpi 512px + xxhdpi 256px) · ${mappedCompSet.size} mapeamentos ComponentInfo · base JSON: ${baseRecords.length} apps`
   );
 }
 
