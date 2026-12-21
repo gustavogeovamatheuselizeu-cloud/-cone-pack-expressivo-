@@ -300,7 +300,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
                     android:lineSpacingExtra="4dp"
-                    android:text="1. Toque em \"Limpar cache\" acima para recarregar a lista do GO Launcher 3.42.\n2. Abra o GO Launcher, segure na tela inicial e toque em Temas.\n3. Vá em Instalados (ou Meus Temas) e selecione Traço — Vidro Fosco.\n4. Para trocar um app específico, segure no ícone > Substituir."
+                    android:text="1. Toque em &quot;Limpar cache&quot; acima para recarregar a lista do GO Launcher 3.42.\n2. Abra o GO Launcher, segure na tela inicial e toque em Temas.\n3. Vá em Instalados (ou Meus Temas) e selecione Traço — Vidro Fosco.\n4. Para trocar um app específico, segure no ícone &gt; Substituir."
                     android:textColor="#CBD5E1"
                     android:textSize="12.5sp" />
             </LinearLayout>
