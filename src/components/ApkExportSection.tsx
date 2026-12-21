@@ -114,10 +114,10 @@ export const ApkExportSection: React.FC = () => {
           Entrega final · Projeto Android + GitHub Actions
         </p>
         <h2 className="mt-2 font-display text-2xl font-bold tracking-tight text-[#141517] sm:text-3xl">
-          Gerar pacote completo para compilar o APK
+          Gerar APK pelo GitHub (automático ou via ZIP)
         </h2>
         <p className="mt-3 text-sm leading-relaxed text-[#4A4E55]">
-          Envie aqui o seu <span className="font-mono text-xs">Base-236-apps-GO-Launcher.json</span> para empacotar <strong>todos os 200+ ícones</strong> no estilo aprovado <strong>Vidro Fosco</strong> (usando os {APP_SPECS.length} artesanais + geração geométrica automática para os demais apps sem referência manual), com todos os PNGs 1024×1024 transparentes, <span className="font-mono text-xs">appfilter.xml</span> exato e o workflow do GitHub Actions pronto para compilar o <span className="font-mono text-xs">app-debug.apk</span>.
+          Este repositório já inclui a pasta <span className="font-mono text-xs">android/</span> e o workflow <span className="font-mono text-xs">.github/workflows/build-apk.yml</span>: ao clicar no botão <strong>GitHub</strong> do AI Studio, o GitHub Actions compila o <span className="font-mono text-xs">app-debug.apk</span> sozinho. Para incluir todos os 231 apps da sua base no build, reanexe o <span className="font-mono text-xs">Base-236-apps-GO-Launcher.json</span> (ou gere o ZIP completo abaixo).
         </p>
       </div>
 

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Traço — Vidro Fosco</string>
+    <string name="apply_go_launcher">Aplicar no GO Launcher 3.42</string>
+    <string name="status_go_ready">GO Launcher detectado · Pronto para aplicar</string>
+    <string name="status_go_missing">GO Launcher (com.gau.go.launcherex) não encontrado no aparelho</string>
+    <string name="toast_go_opened">Abrindo GO Launcher. Se não trocar sozinho, vá em Temas &gt; Instalados.</string>
+    <string name="toast_go_missing">Instale ou verifique o GO Launcher 3.42 no aparelho.</string>
+    <string name="apply_hint">Se a v3.42 não trocar automaticamente, abra Temas &gt; Instalados ou Configurações &gt; Ícones &gt; Pacote de ícones.</string>
+</resources>
