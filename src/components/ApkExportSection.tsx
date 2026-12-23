@@ -7,6 +7,10 @@ import {
   exportAndroidProjectZip,
   parseOfficialBaseJson,
 } from '../utils/androidProjectExporter';
+import { CRAFTED_FOSCO_ICONS } from '../utils/craftedFoscoIcons';
+
+const TOTAL_CURATED_ICONS =
+  APP_SPECS.length + Object.keys(CRAFTED_FOSCO_ICONS).length;
 
 export const ApkExportSection: React.FC = () => {
   const hiddenSvgsRef = useRef<HTMLDivElement>(null);
@@ -56,7 +60,7 @@ export const ApkExportSection: React.FC = () => {
     setExportState('working');
     setProgress({
       current: 0,
-      total: mapping?.automaticApps.length ?? APP_SPECS.length,
+      total: mapping?.handcraftedMatchedCount ?? TOTAL_CURATED_ICONS,
       label: 'Preparando...',
     });
 
@@ -117,7 +121,7 @@ export const ApkExportSection: React.FC = () => {
           Gerar APK pelo GitHub (automático ou via ZIP)
         </h2>
         <p className="mt-3 text-sm leading-relaxed text-[#4A4E55]">
-          Este repositório já inclui a pasta <span className="font-mono text-xs">android/</span> e o workflow <span className="font-mono text-xs">.github/workflows/build-apk.yml</span>: ao clicar no botão <strong>GitHub</strong> do AI Studio, o GitHub Actions compila o <span className="font-mono text-xs">app-debug.apk</span> sozinho. Para incluir todos os 231 apps da sua base no build, reanexe o <span className="font-mono text-xs">Base-236-apps-GO-Launcher.json</span> (ou gere o ZIP completo abaixo).
+          Este repositório já inclui a pasta <span className="font-mono text-xs">android/</span> e o workflow <span className="font-mono text-xs">.github/workflows/build-apk.yml</span>: ao clicar no botão <strong>GitHub</strong> do AI Studio, o GitHub Actions compila o <span className="font-mono text-xs">app-debug.apk</span> em <strong>modo curado</strong> com apenas os {TOTAL_CURATED_ICONS} ícones artesanais ({APP_SPECS.length} originais + {Object.keys(CRAFTED_FOSCO_ICONS).length} redesenhados). Todos os ícones genéricos foram removidos, e apps fora da lista permanecem 100% com o ícone original do sistema.
         </p>
       </div>
 
@@ -166,21 +170,21 @@ export const ApkExportSection: React.FC = () => {
             <div className="mt-4 grid grid-cols-3 gap-4 border-t border-[#141517]/8 pt-4 text-xs">
               <div>
                 <p className="font-mono text-lg font-bold text-[#141517] tabular-nums">
-                  {mapping.automaticApps.length}
+                  {mapping.handcraftedMatchedCount}
                 </p>
-                <p className="text-[#575B61]">Apps no APK</p>
+                <p className="text-[#575B61]">Curados no APK</p>
+              </div>
+              <div>
+                <p className="font-mono text-lg font-bold text-[#141517] tabular-nums">
+                  {mapping.automaticApps.length - mapping.handcraftedMatchedCount}
+                </p>
+                <p className="text-[#575B61]">Mantidos originais</p>
               </div>
               <div>
                 <p className="font-mono text-lg font-bold text-[#141517] tabular-nums">
                   {mapping.totalComponents}
                 </p>
-                <p className="text-[#575B61]">ComponentInfo</p>
-              </div>
-              <div>
-                <p className="font-mono text-lg font-bold text-[#141517] tabular-nums">
-                  {mapping.manualSkippedCount}
-                </p>
-                <p className="text-[#575B61]">Pendentes</p>
+                <p className="text-[#575B61]">Base total</p>
               </div>
             </div>
           )}
@@ -233,8 +237,8 @@ export const ApkExportSection: React.FC = () => {
                 <>
                   <PackageCheck className="h-4 w-4" />
                   {mapping
-                    ? `Baixar ZIP com ${mapping.automaticApps.length} ícones + GitHub Actions`
-                    : `Baixar ZIP inicial (${APP_SPECS.length} ícones) + GitHub Actions`}
+                    ? `Baixar ZIP curado (${mapping.handcraftedMatchedCount} ícones) + GitHub Actions`
+                    : `Baixar ZIP curado (${TOTAL_CURATED_ICONS} ícones) + GitHub Actions`}
                 </>
               )}
             </button>

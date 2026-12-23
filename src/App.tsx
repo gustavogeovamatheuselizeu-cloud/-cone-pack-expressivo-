@@ -27,6 +27,7 @@ import {
 import { HomeScreenPreview } from './components/HomeScreenPreview';
 import { GoLauncherGuide } from './components/GoLauncherGuide';
 import { ApkExportSection } from './components/ApkExportSection';
+import { BatchReviewSection } from './components/BatchReviewSection';
 
 type WorkspaceMode = 'batches' | 'archive';
 type PreviewSize = 100 | 64 | 48 | 24;
@@ -255,6 +256,9 @@ export default function App() {
             </div>
           </div>
         </section>
+
+        {/* Prancha de correção prioritária — Lote 03 (12 ícones redesenhados) */}
+        <BatchReviewSection />
 
         {/* Primary APK / 200+ icons ZIP exporter */}
         <ApkExportSection />

@@ -5,8 +5,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { APP_SPECS } from '../src/data/iconCatalog.ts';
 import { IconArtwork } from '../src/components/IconArtwork.tsx';
-import { buildProceduralFoscoSvg } from '../src/utils/proceduralFoscoIcon.ts';
-import { BUILTIN_EXTRA_APPS } from './builtinApps.ts';
+import { CRAFTED_FOSCO_ICONS } from '../src/utils/craftedFoscoIcons.ts';
 
 interface BaseRecord {
   name: string;
@@ -276,6 +275,15 @@ function main() {
   fs.mkdirSync(ASSETS_DIR, { recursive: true });
   fs.mkdirSync(XML_DIR, { recursive: true });
 
+  // Remove PNGs antigos (incluindo antigos ícones genéricos) antes de gerar apenas os artesanais
+  for (const dir of [DRAWABLE_DIR, DRAWABLE_XXHDPI_DIR]) {
+    for (const file of fs.readdirSync(dir)) {
+      if (file.endsWith('.png') && file !== 'themepreview.png') {
+        fs.unlinkSync(path.join(dir, file));
+      }
+    }
+  }
+
   const handcraftedByRes = new Map(APP_SPECS.map((s) => [s.resourceName, s]));
   const handcraftedByPkg = new Map(APP_SPECS.map((s) => [s.packageName, s]));
 
@@ -286,7 +294,8 @@ function main() {
   const appfilterLines: string[] = [
     '<?xml version="1.0" encoding="utf-8"?>',
     '<resources>',
-    '    <!-- Sem iconback, iconmask, iconupon ou scale global: apps fora da lista ficam originais -->',
+    '    <!-- Modo curado (somente ícones artesanais): sem iconback, iconmask, iconupon ou scale global -->',
+    '    <!-- Qualquer app fora desta lista permanece 100% com o ícone original do sistema -->',
   ];
   const themeResourcesLines: string[] = [
     '<?xml version="1.0" encoding="utf-8"?>',
@@ -315,17 +324,25 @@ function main() {
     return `<?xml version="1.0" encoding="UTF-8"?>\n${markup}`;
   };
 
+  let skippedGenericCount = 0;
+
   if (baseRecords.length > 0) {
     for (const rec of baseRecords) {
+      const hc =
+        handcraftedByRes.get(rec.resourceName) ??
+        (rec.packageName ? handcraftedByPkg.get(rec.packageName) : undefined);
+      const craftedRenderer = CRAFTED_FOSCO_ICONS[rec.resourceName];
+
+      // Exclui automaticamente qualquer app que ainda não tenha ícone artesanal redesenhado
+      if (!hc && !craftedRenderer) {
+        skippedGenericCount += 1;
+        continue;
+      }
+
       if (!writtenSet.has(rec.resourceName)) {
         writtenSet.add(rec.resourceName);
         resourceNames.push(rec.resourceName);
-        const hc =
-          handcraftedByRes.get(rec.resourceName) ??
-          (rec.packageName ? handcraftedByPkg.get(rec.packageName) : undefined);
-        const svg = hc
-          ? renderHandcraftedSvg(hc.id, 512)
-          : buildProceduralFoscoSvg(rec.name, rec.packageName, rec.resourceName, 512);
+        const svg = hc ? renderHandcraftedSvg(hc.id, 512) : craftedRenderer(512);
         writeDualIconPng(svg, rec.pngFilename);
       }
 
@@ -340,7 +357,7 @@ function main() {
     }
   } else {
     appfilterLines.push(
-      '    <!-- Fallback embutido dos 52 ícones principais (adicione android/base-apps.json para todos os 236 apps) -->'
+      '    <!-- Fallback embutido somente com ícones artesanais (18 originais) -->'
     );
     for (const hc of APP_SPECS) {
       if (!writtenSet.has(hc.resourceName)) {
@@ -354,24 +371,6 @@ function main() {
         for (const comp of builtins) {
           pushMapping(comp, hc.resourceName);
         }
-      }
-    }
-
-    for (const extra of BUILTIN_EXTRA_APPS) {
-      if (!writtenSet.has(extra.resourceName)) {
-        writtenSet.add(extra.resourceName);
-        resourceNames.push(extra.resourceName);
-        const svg = buildProceduralFoscoSvg(
-          extra.name,
-          extra.packageName,
-          extra.resourceName,
-          512
-        );
-        writeDualIconPng(svg, `${extra.resourceName}.png`);
-      }
-      appfilterLines.push(`    <!-- ${xmlEscape(extra.name)} (builtin) -->`);
-      for (const comp of extra.components) {
-        pushMapping(comp, extra.resourceName);
       }
     }
   }
@@ -416,7 +415,7 @@ function main() {
   const themecfgXml = `<?xml version="1.0" encoding="utf-8"?>
 <themecfg>
     <preview thumb="themepreview" img1="themepreview" />
-    <info title="Traço — Vidro Fosco" author="Traço" version="2.0.0" />
+    <info title="Traço — Vidro Fosco" author="Traço" version="2.1.0" />
 </themecfg>
 `;
 
@@ -443,7 +442,7 @@ function main() {
   fs.writeFileSync(path.join(ASSETS_DIR, 'desk.xml'), deskXml, 'utf8');
 
   console.log(
-    `Gerados ${resourceNames.length} ícones (nodpi 512px + xxhdpi 256px) · ${mappedCompSet.size} mapeamentos ComponentInfo · base JSON: ${baseRecords.length} apps`
+    `Modo curado ativo: gerados ${resourceNames.length} ícones artesanais (nodpi 512px + xxhdpi 256px) · ${mappedCompSet.size} mapeamentos ComponentInfo · ${skippedGenericCount} apps sem arte excluídos (ficam com ícone original)`
   );
 }
 

@@ -1,10 +1,8 @@
 import JSZip from 'jszip';
 import { APP_SPECS } from '../data/iconCatalog';
 import { svgElementToPngBlob } from '../components/IconArtwork';
-import {
-  buildProceduralFoscoSvg,
-  svgStringToPngBlob,
-} from './proceduralFoscoIcon';
+import { svgStringToPngBlob } from './proceduralFoscoIcon';
+import { CRAFTED_FOSCO_ICONS } from './craftedFoscoIcons';
 
 export interface BaseAppRecord {
   name: string;
@@ -145,11 +143,13 @@ export function parseOfficialBaseJson(rawText: string): ParsedBaseMapping {
 
   const handcraftedByRes = new Set(APP_SPECS.map((s) => s.resourceName));
   const handcraftedByPkg = new Set(APP_SPECS.map((s) => s.packageName));
+  const craftedExtraRes = new Set(Object.keys(CRAFTED_FOSCO_ICONS));
 
   let handcraftedMatchedCount = 0;
   for (const app of automaticApps) {
     if (
       handcraftedByRes.has(app.resourceName) ||
+      craftedExtraRes.has(app.resourceName) ||
       (app.packageName && handcraftedByPkg.has(app.packageName))
     ) {
       handcraftedMatchedCount += 1;
@@ -162,10 +162,7 @@ export function parseOfficialBaseJson(rawText: string): ParsedBaseMapping {
     manualSkippedCount,
     totalComponents,
     handcraftedMatchedCount,
-    generatedExtraCount: Math.max(
-      0,
-      automaticApps.length - handcraftedMatchedCount
-    ),
+    generatedExtraCount: 0,
   };
 }
 
@@ -177,15 +174,20 @@ function xmlEscape(value: string): string {
     .replace(/"/g, '&quot;');
 }
 
-function buildAppFilterXml(mapping: ParsedBaseMapping | null): string {
+function buildAppFilterXml(
+  mapping: ParsedBaseMapping | null,
+  includedResNames: Set<string>
+): string {
   const lines: string[] = [
     '<?xml version="1.0" encoding="utf-8"?>',
     '<resources>',
-    '    <!-- Sem iconback, iconmask, iconupon ou scale global: apps fora da lista ficam originais -->',
+    '    <!-- Modo curado (somente ícones artesanais): sem iconback, iconmask, iconupon ou scale global -->',
+    '    <!-- Apps fora desta lista permanecem 100% com o ícone original do sistema -->',
   ];
 
   if (mapping && mapping.automaticApps.length > 0) {
     for (const app of mapping.automaticApps) {
+      if (!includedResNames.has(app.resourceName)) continue;
       lines.push(`    <!-- ${xmlEscape(app.name)} -->`);
       for (const comp of app.components) {
         lines.push(
@@ -195,7 +197,7 @@ function buildAppFilterXml(mapping: ParsedBaseMapping | null): string {
     }
   } else {
     lines.push(
-      '    <!-- Importe seu Base-236-apps-GO-Launcher.json no exportador web para incluir todos os 231 apps e 1089 ComponentInfo exatos -->'
+      '    <!-- Importe seu Base-236-apps-GO-Launcher.json no exportador web para mapear os ComponentInfo exatos dos ícones artesanais -->'
     );
     for (const app of APP_SPECS) {
       lines.push(
@@ -481,29 +483,39 @@ export async function exportAndroidProjectZip(
   const handcraftedByRes = new Map(APP_SPECS.map((s) => [s.resourceName, s]));
   const handcraftedByPkg = new Map(APP_SPECS.map((s) => [s.packageName, s]));
 
-  // Decide quais arquivos entram em res/drawable-nodpi/
+  // Modo curado: exporta SOMENTE os ícones artesanais (18 originais + CRAFTED_FOSCO_ICONS)
   const exportedResourceNames: string[] = [];
   const writtenPngSet = new Set<string>();
+  let includedComponentCount = 0;
+
+  const curatedFromJson =
+    mapping && mapping.automaticApps.length > 0
+      ? mapping.automaticApps.filter(
+          (app) =>
+            handcraftedByRes.has(app.resourceName) ||
+            (app.packageName ? handcraftedByPkg.has(app.packageName) : false) ||
+            Boolean(CRAFTED_FOSCO_ICONS[app.resourceName])
+        )
+      : [];
 
   const totalWork =
-    mapping && mapping.automaticApps.length > 0
-      ? mapping.automaticApps.length
-      : APP_SPECS.length;
+    curatedFromJson.length > 0
+      ? curatedFromJson.length
+      : APP_SPECS.length + Object.keys(CRAFTED_FOSCO_ICONS).length;
 
   let completed = 0;
 
-  if (mapping && mapping.automaticApps.length > 0) {
-    for (const app of mapping.automaticApps) {
+  if (curatedFromJson.length > 0) {
+    for (const app of curatedFromJson) {
       if (writtenPngSet.has(app.resourceName)) {
         completed += 1;
         continue;
       }
-      writtenPngSet.add(app.resourceName);
-      exportedResourceNames.push(app.resourceName);
 
       const handcrafted =
         handcraftedByRes.get(app.resourceName) ??
         (app.packageName ? handcraftedByPkg.get(app.packageName) : undefined);
+      const craftedRenderer = CRAFTED_FOSCO_ICONS[app.resourceName];
 
       if (handcrafted && svgByAppId[handcrafted.id]) {
         const pngBlob = await svgElementToPngBlob(
@@ -512,15 +524,16 @@ export async function exportAndroidProjectZip(
           1024
         );
         zip.file(`app/src/main/res/drawable-nodpi/${app.pngFilename}`, pngBlob);
-      } else {
-        const svgMarkup = buildProceduralFoscoSvg(
-          app.name,
-          app.packageName,
-          app.resourceName,
-          1024
-        );
+        writtenPngSet.add(app.resourceName);
+        exportedResourceNames.push(app.resourceName);
+        includedComponentCount += app.components.length;
+      } else if (craftedRenderer) {
+        const svgMarkup = craftedRenderer(1024);
         const pngBlob = await svgStringToPngBlob(svgMarkup, 1024);
         zip.file(`app/src/main/res/drawable-nodpi/${app.pngFilename}`, pngBlob);
+        writtenPngSet.add(app.resourceName);
+        exportedResourceNames.push(app.resourceName);
+        includedComponentCount += app.components.length;
       }
 
       completed += 1;
@@ -536,10 +549,23 @@ export async function exportAndroidProjectZip(
           1024
         );
         zip.file(`app/src/main/res/drawable-nodpi/${app.pngFilename}`, pngBlob);
+        writtenPngSet.add(app.resourceName);
         exportedResourceNames.push(app.resourceName);
       }
       completed += 1;
       onProgress?.(completed, totalWork, app.name);
+    }
+    for (const [resName, renderer] of Object.entries(CRAFTED_FOSCO_ICONS)) {
+      if (writtenPngSet.has(resName)) {
+        completed += 1;
+        continue;
+      }
+      const pngBlob = await svgStringToPngBlob(renderer(1024), 1024);
+      zip.file(`app/src/main/res/drawable-nodpi/${resName}.png`, pngBlob);
+      writtenPngSet.add(resName);
+      exportedResourceNames.push(resName);
+      completed += 1;
+      onProgress?.(completed, totalWork, resName);
     }
   }
 
@@ -654,7 +680,7 @@ android {
 `
   );
 
-  const appfilterXml = buildAppFilterXml(mapping);
+  const appfilterXml = buildAppFilterXml(mapping, writtenPngSet);
   const drawableXml = buildDrawableXml(exportedResourceNames);
   zip.file('app/src/main/assets/appfilter.xml', appfilterXml);
   zip.file('app/src/main/res/xml/appfilter.xml', appfilterXml);
@@ -664,14 +690,11 @@ android {
   zip.file('.github/workflows/build-apk.yml', buildWorkflowYaml());
   zip.file(
     'README.md',
-    buildReadme(exportedResourceNames.length, mapping?.totalComponents ?? 0)
+    buildReadme(exportedResourceNames.length, includedComponentCount)
   );
 
   const zipBlob = await zip.generateAsync({ type: 'blob' });
-  const filename =
-    mapping && mapping.automaticApps.length > 0
-      ? `traco-vidro-fosco-${exportedResourceNames.length}-apps-android.zip`
-      : 'traco-vidro-fosco-android.zip';
+  const filename = `traco-vidro-fosco-${exportedResourceNames.length}-curados-android.zip`;
   const url = URL.createObjectURL(zipBlob);
   const link = document.createElement('a');
   link.href = url;
@@ -684,6 +707,6 @@ android {
   return {
     filename,
     iconCount: exportedResourceNames.length,
-    componentCount: mapping?.totalComponents ?? 0,
+    componentCount: includedComponentCount,
   };
 }

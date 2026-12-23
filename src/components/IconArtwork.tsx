@@ -860,7 +860,8 @@ function renderArtworkBody(boardId: BoardId, appId: AppIconId, uid: string): Rea
     if (appId === 'youtube') {
       const ytGrad = `${uid}-yt`;
       const body = roundedRectPath(12, 24, 84, 60, 19);
-      const playTri = roundedTrianglePath(44, 69, 41, 41, 67, 3.2);
+      const playTri =
+        'M 44.5 41.2 C 44.5 38.4 47.6 36.7 50.0 38.1 L 70.4 50.9 C 72.7 52.3 72.7 55.7 70.4 57.1 L 50.0 69.9 C 47.6 71.3 44.5 69.6 44.5 66.8 Z';
       return (
         <g>
           <defs>
